@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <title>File Explorer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="container">
+        <h1>📂 File Explorer</h1>
+        <div id="fileList" class="fileList"></div>
+        <div class="form">
+            <h2>Upload File</h2>
+            <form id="uploadForm">
+                <input type="file" name="file" />
+                <input type="hidden" name="path" value="/" /><progress id="uploadProgress" value="0"
+                    max="100"></progress>
+                <button type="submit">Upload</button>
+            </form>
+        </div>
+
+    </div>
+
+    <script>
+        async function loadFiles(path = "/") {
+            const res = await fetch(`/api/list?path=${encodeURIComponent(path)}`);
+            const data = await res.json();
+            const list = document.createElement("ul");
+
+            if (path !== "/") {
+                const parent = path.split("/").slice(0, -1).join("/") || "/";
+                list.innerHTML += `<li><a class="dir" href="#" onclick="loadFiles('${parent}')">⬅️ Up</a></li>`;
+            }
+
+            data.files.forEach(f => {
+                if (f.type === "dir") {
+                    list.innerHTML += `<li class="dir"><a href="#" onclick="loadFiles('${path}/${f.name}')">${f.name}</a></li>`;
+                } else {
+                    list.innerHTML += `<li class="file"><a href="/api/download?path=${encodeURIComponent(path + "/" + f.name)}">${f.name}</a></li>`;
+                }
+            });
+
+            document.getElementById("fileList").innerHTML = "";
+            document.getElementById("fileList").appendChild(list);
+            document.querySelector("#uploadForm input[name=path]").value = path;
+        }
+
+        document.getElementById("uploadForm").addEventListener("submit", (e) => {
+            e.preventDefault();
+            const form = e.target;
+            const formData = new FormData(form);
+            const xhr = new XMLHttpRequest();
+            xhr.open("POST", "/api/upload", true);
+
+            xhr.upload.onprogress = (event) => {
+                if (event.lengthComputable) {
+                    const percent = Math.round((event.loaded / event.total) * 100);
+                    document.getElementById("uploadProgress").value = percent;
+                }
+            };
+
+            xhr.onload = () => {
+                if (xhr.status === 200) {
+                    alert("Upload complete!");
+                    document.getElementById("uploadProgress").value = 0;
+                    loadFiles(form.querySelector("input[name=path]").value);
+                }
+            };
+
+            xhr.send(formData);
+        });
+
+        loadFiles("/");
+    </script>
+</body>
+
+</html>
